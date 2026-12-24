@@ -388,6 +388,9 @@ select:hover,input:hover{border-color:var(--muted)}
 .hlist>*{scroll-snap-align:start}
 @media(max-width:860px){.pd{grid-template-columns:1fr}.pd .fig{position:relative;top:0}}
 /* ============ cart / checkout ============ */
+.hpot{position:absolute!important;left:-9999px;width:1px;height:1px;overflow:hidden}
+#coForm textarea{width:100%;font:inherit;padding:12px 14px;border:1.5px solid var(--line);border-radius:12px;background:var(--card);resize:vertical}
+.co-ok{padding:28px;border-radius:22px;background:var(--deep);color:#f4efe7;display:grid;gap:10px}.co-ok h3{color:#fff}
 .drawer{position:fixed;top:0;right:0;bottom:0;width:min(440px,100%);background:var(--bg);z-index:70;transform:translateX(105%);transition:transform .5s var(--ease);display:flex;flex-direction:column;box-shadow:-20px 0 60px rgba(0,0,0,.2)}
 .drawer{visibility:hidden;transition:transform .5s var(--ease),visibility 0s .5s}.drawer.open{transform:none;visibility:visible;transition:transform .5s var(--ease)}
 .drawer header{display:flex;justify-content:space-between;align-items:center;padding:20px 22px;border-bottom:1px solid var(--line)}
@@ -587,11 +590,13 @@ input[aria-invalid=true]{border-color:var(--err)}
      <label class="full">Электронная почта<input type="email" id="fMail" autocomplete="email"><span class="err" id="eMail"></span></label>
     </div></div>
    <div class="stp"><h3><i>2</i>Доставка</h3>
-    <div class="fields"><label class="full">Город и адрес или пункт выдачи<input type="text" id="fAddr" autocomplete="street-address" required><span class="err" id="eAddr"></span></label></div>
+    <div class="fields"><label class="full">Город и адрес или пункт выдачи<input type="text" id="fAddr" autocomplete="street-address" required><span class="err" id="eAddr"></span></label>
+     <label class="full">Комментарий к заказу<textarea id="fNote" rows="3" maxlength="1500" placeholder="Например: нужен распил до 1150 мм, удобное время для звонка"></textarea></label>
+     <label class="hpot" aria-hidden="true">Сайт<input type="text" id="fSite" tabindex="-1" autocomplete="off"></label></div>
     <div class="pending" style="margin-top:14px" id="delBox">Укажите адрес — здесь появятся доступные варианты доставки Ozon Логистики с ценой и сроком.</div></div>
    <div class="stp"><h3><i>3</i>Оплата</h3>
-    <div class="pending">Оплата картой на сайте. <span class="ph">Платёжный сервис ещё не подключён</span> — пока заказ можно оформить на Ozon по ссылкам в корзине.</div>
-    <button class="btn btn-main" type="submit" style="margin-top:16px;width:100%">Перейти к оплате</button>
+    <div class="pending">После отправки менеджер позвонит, подтвердит наличие и стоимость доставки и пришлёт ссылку на оплату. Оплата картой прямо на сайте появится позже.</div>
+    <button class="btn btn-main" type="submit" id="coBtn" style="margin-top:16px;width:100%">Отправить заказ</button>
     <p class="err" id="coMsg" role="status" style="margin-top:10px"></p></div>
   </form>
   <aside class="sum" id="coSum"></aside>
@@ -800,8 +805,18 @@ function renderSum(){const L=cartList();$('#coSum').innerHTML=`<h3 style="margin
 $('#coForm').addEventListener('submit',e=>{e.preventDefault();
  const v=(id,ok,msg,eid)=>{const el=$(id),good=ok(el.value.trim());el.setAttribute('aria-invalid',!good);$(eid).textContent=good?'':msg;return good};
  const a=[v('#fName',x=>x.length>1,'Укажите имя','#eName'),v('#fPhone',x=>x.replace(/\D/g,'').length>=10,'Нужен телефон из 10–11 цифр','#ePhone'),v('#fMail',x=>!x||/^\S+@\S+\.\S+$/.test(x),'Проверьте адрес почты','#eMail'),v('#fAddr',x=>x.length>3,'Укажите город и адрес','#eAddr')].every(Boolean);
- if(!cartList().length){$('#coMsg').textContent='Корзина пуста — добавьте товар из каталога.';return}
- $('#coMsg').textContent=a?'Оплата на сайте пока не подключена, заказ не отправлен. Оформите товары на Ozon по ссылкам в корзине.':'Проверьте поля выше.';});
+ const note=$('#fNote').value.trim();
+ if(!cartList().length&&!note){$('#coMsg').textContent='Корзина пуста — добавьте товар из каталога.';return}
+ if(!a){$('#coMsg').textContent='Проверьте поля выше.';return}
+ if(!ORDER_API){$('#coMsg').textContent='Приём заказов на сайте скоро заработает. Пока оформите товары на Ozon по ссылкам в корзине.';return}
+ const btn=$('#coBtn');btn.disabled=true;btn.textContent='Отправляем…';$('#coMsg').textContent='';
+ const items=cartList().map(l=>{const i=l.i||BY[l.id]||l;return{art:i.art||'',name:title(i),qty:l.q||l.qty||1,price:i.price}});
+ fetch(ORDER_API,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:$('#fName').value.trim(),phone:$('#fPhone').value.trim(),email:$('#fMail').value.trim(),address:$('#fAddr').value.trim(),comment:note,website:$('#fSite').value,items})})
+  .then(r=>r.json().then(j=>({ok:r.ok&&j.ok,j,st:r.status})))
+  .then(({ok,j,st})=>{if(!ok)throw new Error(st===429?'Слишком много заказов подряд. Попробуйте через час или позвоните нам.':'Не удалось отправить заказ. Попробуйте ещё раз.');
+   for(const k in cart)delete cart[k];saveCart();updCart();
+   $('#coForm').hidden=true;$('#coForm').insertAdjacentHTML('beforebegin',`<div class="co-ok" id="coOk"><h3>Заказ${j.order&&j.order!=='—'?' № '+esc(j.order):''} принят</h3><p>Спасибо! Менеджер свяжется с вами по телефону, подтвердит заказ и пришлёт ссылку на оплату.</p><a class="btn btn-main" href="#catalog">Вернуться в каталог</a></div>`);btn.disabled=false;btn.textContent='Отправить заказ';$('#fNote').value='';scrollTo({top:0,behavior:'smooth'})})
+  .catch(err=>{btn.disabled=false;btn.textContent='Отправить заказ';$('#coMsg').textContent=err.message.startsWith('Не удалось')||err.message.startsWith('Слишком')?err.message:'Нет связи с сервером. Проверьте интернет и попробуйте ещё раз.'});});
 $('#fAddr').addEventListener('input',e=>{$('#delBox').innerHTML=e.target.value.trim().length>3?'Расчёт доставки Ozon Логистикой: <span class="ph">подключение в работе</span>. Здесь будут варианты с ценой и сроком.':'Укажите адрес — здесь появятся доступные варианты доставки Ozon Логистики с ценой и сроком.'});
 let tt;function toast(m){const t=$('#toast');t.textContent=m;t.classList.add('on');clearTimeout(tt);tt=setTimeout(()=>t.classList.remove('on'),1800)}
 
@@ -879,7 +894,7 @@ function route(){
  if(!['home','catalog','product','checkout'].includes(v))v='home';
  $$('.view').forEach(x=>x.classList.toggle('on',x.id==='v-'+v));
  $$('[data-nav]').forEach(a=>a.toggleAttribute('aria-current',a.dataset.nav===v));
- if(v==='catalog')refresh();if(v==='checkout')renderSum();
+ if(v==='catalog')refresh();if(v==='checkout'){renderSum();const ok=$('#coOk');if(ok&&cartList().length){ok.remove();$('#coForm').hidden=false}}
  drawer(false);sheet(false);
  if(pendingAnchor){const el=document.getElementById(pendingAnchor);pendingAnchor=null;requestAnimationFrame(()=>el&&el.scrollIntoView({behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'}))}
  else scrollTo(0,0);
@@ -889,6 +904,8 @@ addEventListener('hashchange',route);
 
 // ===== Контакты: вставьте ссылку на WhatsApp / Telegram (например https://wa.me/79000000000) =====
 const CONTACT={ufa:'',chat:''};
+// ===== Адрес скрипта приёма заказов на хостинге reg.ru (пусто — приём выключен) =====
+const ORDER_API='';
 (function(){
  const ub=$('#ufaBtn');
  if(CONTACT.ufa||CONTACT.chat)ub.href=CONTACT.ufa||CONTACT.chat;
@@ -943,6 +960,7 @@ function cSum(){
 function cText(){const r=cCalc();return `Здравствуйте! Хочу заказать: ${CC.k==='top'?'столешница':'стеновая панель'} ${DEC[CC.dec]}${CC.k==='top'?', '+CC.T+' мм':''}, размер ${CC.L} × ${CC.W} мм.`+(CC.k==='top'?` Торцы: ${CC.fin==='none'?'без отделки':(CC.fin==='edge'?'кромка':'планка')+' ×'+CC.ends}.${CC.panel?' + стеновая панель в тон.':''}${CC.sink?' Вырез под мойку.':''}${CC.hob?' Вырез под варочную.':''}`:'')+(r.base?` Расчёт на сайте: от ${rub(r.total)}.`:'')}
 function cReq(){
  const t=cText(),c=CONTACT.chat;
+ if(ORDER_API){const r=cCalc();if(r.base)r.lines.filter(l=>l.id).forEach(l=>{cart[l.id]=(cart[l.id]||0)+l.q});saveCart();updCart();location.hash='#checkout';setTimeout(()=>{const n=$('#fNote');if(n){n.value=t;n.focus()}},120);return}
  if(c){window.open(/wa\.me|whatsapp/.test(c)?c+(c.includes('?')?'&':'?')+'text='+encodeURIComponent(t):c,'_blank','noopener');return}
  const done=()=>toast('Текст заявки скопирован — отправьте его в чат магазина на Ozon');
  if(navigator.clipboard)navigator.clipboard.writeText(t).then(done,()=>toast(t));else toast(t);

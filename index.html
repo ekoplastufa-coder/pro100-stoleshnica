@@ -905,7 +905,7 @@ addEventListener('hashchange',route);
 // ===== Контакты: вставьте ссылку на WhatsApp / Telegram (например https://wa.me/79000000000) =====
 const CONTACT={ufa:'',chat:''};
 // ===== Адрес скрипта приёма заказов на хостинге reg.ru (пусто — приём выключен) =====
-const ORDER_API='';
+const ORDER_API='https://api.xn--100-8cdystrddgmro9d3a.xn--p1ai/order.php';
 (function(){
  const ub=$('#ufaBtn');
  if(CONTACT.ufa||CONTACT.chat)ub.href=CONTACT.ufa||CONTACT.chat;

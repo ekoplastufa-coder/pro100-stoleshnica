@@ -13,6 +13,8 @@ $action = (string)($in['action'] ?? '');
 
 try {
     switch ($action) {
+        case 'config': // публичный ключ Яндекс Карт (ограничен по адресу сайта в кабинете Яндекса)
+            out(200, ['ok' => true, 'ymaps' => (string)($CFG['yandex_maps_key'] ?? '')]);
         case 'map': {
             $v = $in['viewport'] ?? [];
             $n = fn($x, $lo, $hi) => max($lo, min($hi, (float)$x));

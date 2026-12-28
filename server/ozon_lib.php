@@ -189,8 +189,9 @@ function checkout_summary(array $resp): array {
         foreach ($dm['timeslots'] ?? [] as $ts) {
             $slots[] = [
                 'id' => $ts['timeslot_id'] ?? null,
-                'from' => $ts['client_date_range']['from'] ?? null,
-                'to' => $ts['client_date_range']['to'] ?? null,
+                // у части таймслотов Ozon не отдаёт клиентский интервал — берём логистический
+                'from' => $ts['client_date_range']['from'] ?? ($ts['logistic_date_range']['from'] ?? null),
+                'to' => $ts['client_date_range']['to'] ?? ($ts['logistic_date_range']['to'] ?? null),
                 'lfrom' => $ts['logistic_date_range']['from'] ?? null,
                 'lto' => $ts['logistic_date_range']['to'] ?? null,
             ];

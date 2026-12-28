@@ -220,8 +220,9 @@ function checkout_request(array $items, array $delivery): array {
     $req = ['delivery_schema' => 'FBS', 'items' => []];
     foreach ($items as $it) {
         $row = ['quantity' => max(1, (int)$it['qty'])];
+        // Ozon принимает либо sku, либо offer_id — не оба сразу
         if (!empty($it['sku'])) $row['sku'] = (int)$it['sku'];
-        if (!empty($it['art'])) $row['offer_id'] = (string)$it['art'];
+        elseif (!empty($it['art'])) $row['offer_id'] = (string)$it['art'];
         $req['items'][] = $row;
     }
     if (($delivery['type'] ?? '') === 'courier') {

@@ -55,7 +55,7 @@ try {
                     'type' => $d['delivery_type']['name'] ?? '',
                     'lat' => $d['coordinates']['lat'] ?? ($d['coordinates']['latitude'] ?? null),
                     'lon' => $d['coordinates']['long'] ?? ($d['coordinates']['longitude'] ?? null),
-                    'rating' => $d['pvz_rating'] ?? null,
+                    'rating' => isset($d['pvz_rating']) ? ((float)$d['pvz_rating'] > 5 ? round((float)$d['pvz_rating'] / 100, 1) : (float)$d['pvz_rating']) : null,
                     'storage' => $d['storage_period'] ?? null,
                     'desc' => mb_substr((string)($d['description'] ?? ''), 0, 400),
                     'hours' => $hours,

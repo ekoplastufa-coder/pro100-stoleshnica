@@ -388,6 +388,20 @@ select:hover,input:hover{border-color:var(--muted)}
 .hlist>*{scroll-snap-align:start}
 @media(max-width:860px){.pd{grid-template-columns:1fr}.pd .fig{position:relative;top:0}}
 /* ============ cart / checkout ============ */
+[hidden]{display:none!important}
+.dtabs{display:inline-flex;background:var(--paper);border-radius:999px;padding:4px;gap:4px;margin-bottom:14px;flex-wrap:wrap}
+.dtabs button{border:0;background:transparent;font:inherit;font-weight:700;padding:10px 18px;border-radius:999px;cursor:pointer;color:var(--muted);min-height:44px}
+.dtabs button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.dsearch{display:flex;gap:8px;margin-bottom:12px}.dsearch input{flex:1;min-width:0}
+.ozmap{height:400px;border-radius:14px;overflow:hidden;border:1px solid var(--line);margin:4px 0 10px;background:#e8e6e1;position:relative;z-index:0}
+.hint{font-size:13px;color:var(--muted);margin:0 0 12px}
+.ozc{display:grid;place-items:center;border-radius:50%;background:var(--tape);color:var(--tape-ink);font-weight:800;font-size:13px;box-shadow:0 0 0 3px #fff,0 2px 8px rgba(0,0,0,.35)}
+.ozc.one{background:var(--ink);box-shadow:0 0 0 3px #fff,0 2px 6px rgba(0,0,0,.35)}
+.ozpop{display:grid;gap:12px;max-height:300px;overflow:auto}.ozp{display:grid;gap:3px;font:14px/1.35 Manrope,system-ui,sans-serif}.ozp small{color:#6b665e}.ozp .btn{min-height:38px;padding:0 14px;font-size:14px;margin-top:4px;justify-self:start}
+.dsel{display:grid;gap:4px;color:var(--ink)}.dsel b{font-size:17px}
+#delBox select{width:100%;font:inherit;padding:10px;border-radius:10px;border:1.5px solid var(--line);margin-top:6px}
+.btn-dark.full{grid-column:1/-1}
+@media(max-width:560px){.ozmap{height:330px}.dtabs{display:flex}.dtabs button{flex:1}}
 .hpot{position:absolute!important;left:-9999px;width:1px;height:1px;overflow:hidden}
 #coForm textarea{width:100%;font:inherit;padding:12px 14px;border:1.5px solid var(--line);border-radius:12px;background:var(--card);resize:vertical}
 .co-ok{padding:28px;border-radius:22px;background:var(--deep);color:#f4efe7;display:grid;gap:10px}.co-ok h3{color:#fff}
@@ -585,17 +599,35 @@ input[aria-invalid=true]{border-color:var(--err)}
   <form id="coForm" novalidate>
    <div class="stp"><h3><i>1</i>Получатель</h3>
     <div class="fields">
-     <label>Имя и фамилия<input type="text" id="fName" autocomplete="name" required><span class="err" id="eName"></span></label>
+     <label>Имя<input type="text" id="fName" autocomplete="given-name" required><span class="err" id="eName"></span></label>
+     <label>Фамилия<input type="text" id="fLast" autocomplete="family-name" required><span class="err" id="eLast"></span></label>
      <label>Телефон<input type="tel" id="fPhone" autocomplete="tel" inputmode="tel" placeholder="+7" required><span class="err" id="ePhone"></span></label>
-     <label class="full">Электронная почта<input type="email" id="fMail" autocomplete="email"><span class="err" id="eMail"></span></label>
+     <label>Электронная почта<input type="email" id="fMail" autocomplete="email" required><span class="err" id="eMail"></span></label>
+     <p class="hint full" style="margin:0">Имя, фамилия и телефон нужны Ozon для выдачи заказа, на почту придут уведомления о доставке.</p>
     </div></div>
-   <div class="stp"><h3><i>2</i>Доставка</h3>
-    <div class="fields"><label class="full">Город и адрес или пункт выдачи<input type="text" id="fAddr" autocomplete="street-address" required><span class="err" id="eAddr"></span></label>
+   <div class="stp"><h3><i>2</i>Доставка Ozon</h3>
+    <div class="dtabs" role="group" aria-label="Способ доставки"><button type="button" data-dt="pvz" aria-pressed="true">Пункт выдачи</button><button type="button" data-dt="courier" aria-pressed="false">Курьер до двери</button></div>
+    <div class="dsearch" id="dSearch"><input type="text" id="dCity" placeholder="Город или адрес" autocomplete="address-level2"><button type="button" class="btn btn-ghost" id="dFind">Найти</button></div>
+    <div class="fields" id="courierBox" hidden>
+     <label>Город<input type="text" id="dcCity" autocomplete="address-level2"></label>
+     <label>Улица<input type="text" id="dcStreet" autocomplete="address-line1"></label>
+     <label>Дом<input type="text" id="dcHouse"></label>
+     <label>Квартира / офис<input type="text" id="dcApt"></label>
+     <label>Подъезд<input type="text" id="dcEnt" inputmode="numeric"></label>
+     <label>Этаж<input type="text" id="dcFloor" inputmode="numeric"></label>
+     <label>Домофон<input type="text" id="dcIntercom"></label>
+     <label>Комментарий курьеру<input type="text" id="dcComment" maxlength="300"></label>
+     <button type="button" class="btn btn-dark full" id="dcGo">Показать на карте и рассчитать</button>
+    </div>
+    <div class="ozmap" id="ozMap" aria-label="Карта пунктов выдачи Ozon"></div>
+    <p class="hint" id="dHint">Нажмите на точку на карте и выберите пункт выдачи. Цифра на кружке — сколько пунктов рядом.</p>
+    <div class="pending" id="delBox" aria-live="polite">Выберите пункт выдачи на карте — покажем срок и стоимость доставки.</div>
+    <div class="fields" id="dFallback" hidden style="margin-top:14px"><label class="full">Адрес доставки<input type="text" id="fAddr" autocomplete="street-address"><span class="err" id="eAddr"></span></label></div>
+    <div class="fields" style="margin-top:14px">
      <label class="full">Комментарий к заказу<textarea id="fNote" rows="3" maxlength="1500" placeholder="Например: нужен распил до 1150 мм, удобное время для звонка"></textarea></label>
-     <label class="hpot" aria-hidden="true">Сайт<input type="text" id="fSite" tabindex="-1" autocomplete="off"></label></div>
-    <div class="pending" style="margin-top:14px" id="delBox">Укажите адрес — здесь появятся доступные варианты доставки Ozon Логистики с ценой и сроком.</div></div>
+     <label class="hpot" aria-hidden="true">Сайт<input type="text" id="fSite" tabindex="-1" autocomplete="off"></label></div></div>
    <div class="stp"><h3><i>3</i>Оплата</h3>
-    <div class="pending">После отправки менеджер позвонит, подтвердит наличие и стоимость доставки и пришлёт ссылку на оплату. Оплата картой прямо на сайте появится позже.</div>
+    <div class="pending">После оформления менеджер подтвердит наличие и пришлёт ссылку на оплату товара и доставки. Сразу после оплаты заказ передаётся в Ozon — уведомления о доставке придут от Ozon.</div>
     <button class="btn btn-main" type="submit" id="coBtn" style="margin-top:16px;width:100%">Отправить заказ</button>
     <p class="err" id="coMsg" role="status" style="margin-top:10px"></p></div>
   </form>
@@ -801,23 +833,25 @@ const drawer=on=>{$('#drawer').classList.toggle('open',on);$('#drawer').setAttri
 $('#cartBtn').onclick=()=>drawer(true);$('#dClose').onclick=()=>drawer(false);$('#scrim').onclick=()=>{drawer(false);sheet(false)};
 document.addEventListener('keydown',e=>{if(e.key==='Escape'){drawer(false);sheet(false)}});
 $('#drawer').addEventListener('click',e=>{const b=e.target.closest('[data-cq]');if(b){const id=b.dataset.cq;cart[id]=(cart[id]||0)+ +b.dataset.d;if(cart[id]<=0)delete cart[id];saveCart();updCart();renderGrid()}if(e.target.closest('[data-close]'))drawer(false)});
-function renderSum(){const L=cartList();$('#coSum').innerHTML=`<h3 style="margin-bottom:12px">Ваш заказ</h3>${L.length?L.map(({i,q})=>`<div class="ln"><span>${esc(title(i))} × ${q}</span><b class="nowrap">${rub(i.price*q)}</b></div>`).join(''):'<p class="muted">Корзина пуста.</p>'}<div class="ln" style="border-top:1px solid var(--line);margin-top:8px;padding-top:14px"><span>Доставка</span><span class="muted">после выбора адреса</span></div><div class="ln" style="font-size:20px;font-weight:800"><span>Итого</span><span class="nowrap">${rub(total())}</span></div>`}
+function renderSum(){const L=cartList();$('#coSum').innerHTML=`<h3 style="margin-bottom:12px">Ваш заказ</h3>${L.length?L.map(({i,q})=>`<div class="ln"><span>${esc(title(i))} × ${q}</span><b class="nowrap">${rub(i.price*q)}</b></div>`).join(''):'<p class="muted">Корзина пуста.</p>'}<div class="ln" style="border-top:1px solid var(--line);margin-top:8px;padding-top:14px"><span>Доставка</span><span class="muted nowrap">${DLV&&DLV.ok?rub(DLV.price):(OZ_STATE==='off'?'рассчитает менеджер':'выберите способ')}</span></div><div class="ln" style="font-size:20px;font-weight:800"><span>Итого</span><span class="nowrap">${rub(total()+(DLV&&DLV.ok?DLV.price:0))}</span></div>`;ozCartChanged()}
 $('#coForm').addEventListener('submit',e=>{e.preventDefault();
  const v=(id,ok,msg,eid)=>{const el=$(id),good=ok(el.value.trim());el.setAttribute('aria-invalid',!good);$(eid).textContent=good?'':msg;return good};
- const a=[v('#fName',x=>x.length>1,'Укажите имя','#eName'),v('#fPhone',x=>x.replace(/\D/g,'').length>=10,'Нужен телефон из 10–11 цифр','#ePhone'),v('#fMail',x=>!x||/^\S+@\S+\.\S+$/.test(x),'Проверьте адрес почты','#eMail'),v('#fAddr',x=>x.length>3,'Укажите город и адрес','#eAddr')].every(Boolean);
+ const off=OZ_STATE==='off';
+ const a=[v('#fName',x=>x.length>1,'Укажите имя','#eName'),v('#fLast',x=>off||x.length>1,'Укажите фамилию','#eLast'),v('#fPhone',x=>x.replace(/\D/g,'').length>=10,'Нужен телефон из 10–11 цифр','#ePhone'),v('#fMail',x=>(off&&!x)||/^\S+@\S+\.\S+$/.test(x),'Нужна почта для уведомлений о доставке','#eMail'),off?v('#fAddr',x=>x.length>3,'Укажите город и адрес','#eAddr'):true].every(Boolean);
+ if(a&&!off&&cartList().length&&!(DLV&&DLV.ok)){$('#coMsg').textContent=DT==='pvz'?'Выберите пункт выдачи на карте.':'Укажите адрес и нажмите «Показать на карте и рассчитать».';$('#ozMap').scrollIntoView({behavior:'smooth',block:'center'});return}
  const note=$('#fNote').value.trim();
  if(!cartList().length&&!note){$('#coMsg').textContent='Корзина пуста — добавьте товар из каталога.';return}
  if(!a){$('#coMsg').textContent='Проверьте поля выше.';return}
  if(!ORDER_API){$('#coMsg').textContent='Приём заказов на сайте скоро заработает. Пока оформите товары на Ozon по ссылкам в корзине.';return}
  const btn=$('#coBtn');btn.disabled=true;btn.textContent='Отправляем…';$('#coMsg').textContent='';
- const items=cartList().map(l=>{const i=l.i||BY[l.id]||l;return{art:i.art||'',name:title(i),qty:l.q||l.qty||1,price:i.price}});
- fetch(ORDER_API,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:$('#fName').value.trim(),phone:$('#fPhone').value.trim(),email:$('#fMail').value.trim(),address:$('#fAddr').value.trim(),comment:note,website:$('#fSite').value,items})})
+ const items=cartList().map(l=>{const i=l.i||BY[l.id]||l;return{sku:String(i.id),art:i.art||'',name:title(i),qty:l.q||l.qty||1,price:i.price}});
+ const dl=DLV&&DLV.ok?{type:DLV.type,point_id:DLV.point_id,point_name:DLV.point_name,point_address:DLV.point_address,address:DLV.address,lat:DLV.lat,lon:DLV.lon,price:DLV.price,from:DLV.from,to:DLV.to,timeslot_id:DLV.timeslot_id}:null;
+ fetch(ORDER_API,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:$('#fName').value.trim(),last_name:$('#fLast').value.trim(),phone:$('#fPhone').value.trim(),email:$('#fMail').value.trim(),address:dl?(dl.type==='pvz'?dl.point_address:ozAddrText()):$('#fAddr').value.trim(),comment:note,website:$('#fSite').value,items,delivery:dl})})
   .then(r=>r.json().then(j=>({ok:r.ok&&j.ok,j,st:r.status})))
   .then(({ok,j,st})=>{if(!ok)throw new Error(st===429?'Слишком много заказов подряд. Попробуйте через час или позвоните нам.':'Не удалось отправить заказ. Попробуйте ещё раз.');
    for(const k in cart)delete cart[k];saveCart();updCart();
-   $('#coForm').hidden=true;$('#coForm').insertAdjacentHTML('beforebegin',`<div class="co-ok" id="coOk"><h3>Заказ${j.order&&j.order!=='—'?' № '+esc(j.order):''} принят</h3><p>Спасибо! Менеджер свяжется с вами по телефону, подтвердит заказ и пришлёт ссылку на оплату.</p><a class="btn btn-main" href="#catalog">Вернуться в каталог</a></div>`);btn.disabled=false;btn.textContent='Отправить заказ';$('#fNote').value='';scrollTo({top:0,behavior:'smooth'})})
+   $('#coForm').hidden=true;$('#coForm').insertAdjacentHTML('beforebegin',`<div class="co-ok" id="coOk"><h3>Заказ${j.order&&j.order!=='—'?' № '+esc(j.order):''} принят</h3><p>Спасибо! Менеджер свяжется с вами, подтвердит заказ и пришлёт ссылку на оплату. После оплаты заказ передадим в Ozon.</p><a class="btn btn-main" href="#catalog">Вернуться в каталог</a></div>`);btn.disabled=false;btn.textContent='Отправить заказ';$('#fNote').value='';DLV=null;scrollTo({top:0,behavior:'smooth'})})
   .catch(err=>{btn.disabled=false;btn.textContent='Отправить заказ';$('#coMsg').textContent=err.message.startsWith('Не удалось')||err.message.startsWith('Слишком')?err.message:'Нет связи с сервером. Проверьте интернет и попробуйте ещё раз.'});});
-$('#fAddr').addEventListener('input',e=>{$('#delBox').innerHTML=e.target.value.trim().length>3?'Расчёт доставки Ozon Логистикой: <span class="ph">подключение в работе</span>. Здесь будут варианты с ценой и сроком.':'Укажите адрес — здесь появятся доступные варианты доставки Ozon Логистики с ценой и сроком.'});
 let tt;function toast(m){const t=$('#toast');t.textContent=m;t.classList.add('on');clearTimeout(tt);tt=setTimeout(()=>t.classList.remove('on'),1800)}
 
 /* ---------- home ---------- */
@@ -894,7 +928,7 @@ function route(){
  if(!['home','catalog','product','checkout'].includes(v))v='home';
  $$('.view').forEach(x=>x.classList.toggle('on',x.id==='v-'+v));
  $$('[data-nav]').forEach(a=>a.toggleAttribute('aria-current',a.dataset.nav===v));
- if(v==='catalog')refresh();if(v==='checkout'){renderSum();const ok=$('#coOk');if(ok&&cartList().length){ok.remove();$('#coForm').hidden=false}}
+ if(v==='catalog')refresh();if(v==='checkout'){ozInit();renderSum();const ok=$('#coOk');if(ok&&cartList().length){ok.remove();$('#coForm').hidden=false}}
  drawer(false);sheet(false);
  if(pendingAnchor){const el=document.getElementById(pendingAnchor);pendingAnchor=null;requestAnimationFrame(()=>el&&el.scrollIntoView({behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'}))}
  else scrollTo(0,0);
@@ -906,6 +940,54 @@ addEventListener('hashchange',route);
 const CONTACT={ufa:'',chat:''};
 // ===== Адрес скрипта приёма заказов на хостинге reg.ru (пусто — приём выключен) =====
 const ORDER_API='https://api.xn--100-8cdystrddgmro9d3a.xn--p1ai/order.php';
+
+// ===== Доставка Ozon: карта пунктов выдачи, курьер, расчёт срока и цены =====
+const OZON_API=ORDER_API?ORDER_API.replace(/order\.php$/,'ozon.php'):'';
+let DT='pvz',DLV=null,OZ_STATE='unknown',MAP=null,CL=null,CMK=null,ozT=0,ozSeq=0;
+function ozPost(body){return fetch(OZON_API,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}).then(r=>r.json().catch(()=>({})).then(j=>{if(r.status===503&&j.error==='not_connected'){ozOff();throw new Error('off')}if(!r.ok||!j.ok)throw new Error(j.error||'err');OZ_STATE='on';return j}))}
+function ozOff(){if(OZ_STATE==='off')return;OZ_STATE='off';['#dSearch','#ozMap','#dHint','#courierBox'].forEach(x=>{const e=$(x);if(e)e.hidden=true});$('.dtabs').hidden=true;$('#dFallback').hidden=false;$('#delBox').textContent='Доставка Ozon подключается к сайту. Укажите адрес — менеджер рассчитает доставку и сообщит стоимость.';renderSum()}
+function loadLeaflet(){return window.L?Promise.resolve():new Promise((res,rej)=>{const l=document.createElement('link');l.rel='stylesheet';l.href='https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css';l.integrity='sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=';l.crossOrigin='';document.head.append(l);const s=document.createElement('script');s.src='https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js';s.integrity='sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=';s.crossOrigin='';s.onload=res;s.onerror=rej;document.head.append(s)})}
+function ozInit(){if(!OZON_API){ozOff();return}if(MAP){setTimeout(()=>MAP.invalidateSize(),60);return}
+ loadLeaflet().then(()=>{MAP=L.map('ozMap',{scrollWheelZoom:false,tap:true}).setView([54.7355,55.9587],12);
+  L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>'}).addTo(MAP);
+  CL=L.layerGroup().addTo(MAP);MAP.on('focus',()=>MAP.scrollWheelZoom.enable());MAP.on('moveend',()=>{clearTimeout(ozT);ozT=setTimeout(ozLoad,350)});ozLoad()}).catch(()=>ozOff())}
+function ozLoad(){if(!MAP||DT!=='pvz'||OZ_STATE==='off')return;const b=MAP.getBounds(),seq=++ozSeq;
+ ozPost({action:'map',viewport:{lb:[b.getSouth(),b.getWest()],rt:[b.getNorth(),b.getEast()]},zoom:MAP.getZoom()}).then(j=>{if(seq!==ozSeq||DT!=='pvz')return;CL.clearLayers();
+  j.clusters.forEach(c=>{if(c.lat==null)return;const one=c.n<=1,sz=one?20:(c.n>99?46:c.n>9?40:34);
+   L.marker([c.lat,c.lon],{icon:L.divIcon({className:'ozc'+(one?' one':''),html:one?'':String(c.n),iconSize:[sz,sz]}),keyboard:true,title:one?'Пункт выдачи':c.n+' пунктов'}).addTo(CL)
+    .on('click',()=>{if(!one&&c.vp&&c.vp[0][0]!=null&&MAP.getZoom()<17&&c.n>8)MAP.fitBounds(c.vp,{padding:[40,40]});else if(c.ids.length)ozPoints(c.ids,[c.lat,c.lon]);else MAP.setView([c.lat,c.lon],MAP.getZoom()+2)})})}).catch(()=>{})}
+function ozPoints(ids,ll){ozPost({action:'info',ids}).then(j=>{const pts=j.points.filter(p=>p.enabled!==false);if(!pts.length){toast('Пункт временно не работает');return}window._ozPts=Object.fromEntries(pts.map(p=>[p.id,p]));
+ L.popup({maxWidth:300,minWidth:220}).setLatLng(ll).setContent('<div class="ozpop">'+pts.slice(0,10).map(p=>`<div class="ozp"><b>${esc(p.name||'Пункт выдачи Ozon')}</b><span>${esc(p.address)}</span><small>${[p.type,p.rating?'★ '+p.rating:'',p.storage?'хранение '+p.storage+' дн.':''].filter(Boolean).map(esc).join(' · ')}</small><button type="button" class="btn btn-main" data-pick="${esc(p.id)}">Заберу здесь</button></div>`).join('')+'</div>').openOn(MAP)}).catch(e=>{if(e.message!=='off')toast('Не удалось загрузить пункт выдачи')})}
+document.addEventListener('click',e=>{const b=e.target.closest('[data-pick]');if(!b||!window._ozPts)return;const p=window._ozPts[b.dataset.pick];if(!p)return;MAP.closePopup();DLV={type:'pvz',point_id:p.id,point_name:p.name||'Пункт выдачи Ozon',point_address:p.address};ozCalc()});
+const cartSig=()=>JSON.stringify(cartList().map(({i,q})=>[i.id,q]));
+function ozCartChanged(){if(DLV&&DLV.sig&&DLV.sig!==cartSig()&&location.hash==='#checkout')ozCalc()}
+function ozReason(r){r=r.join(' ');if(/OUT_OF_STOCK/.test(r))return 'товара сейчас нет на складе';if(/DIMENSIONS|WEIGHT|KGT|VOLUME/.test(r))return 'товар слишком крупный для этого пункта';if(/MIN_PRICE|MIN_COST|MAX_COST|PACKAGE_MAX_COST/.test(r))return 'ограничение по сумме заказа';return 'нет доступной доставки'}
+function ozCalc(){const d=DLV;if(!d)return;if(!cartList().length){$('#delBox').textContent='Добавьте товары в корзину — посчитаем доставку.';return}
+ d.sig=cartSig();d.ok=false;renderSum();$('#delBox').textContent='Считаем срок и стоимость доставки…';
+ const body={action:'checkout',items:cartList().map(({i,q})=>({sku:String(i.id),art:i.art||'',qty:q})),delivery:d.type==='pvz'?{type:'pvz',point_id:d.point_id}:{type:'courier',lat:d.lat,lon:d.lon}};
+ ozPost(body).then(j=>{if(DLV!==d)return;if(!j.available){$('#delBox').innerHTML=`<div class="dsel"><b>${d.type==='pvz'?esc(d.point_name):'Курьер Ozon'}</b><span>Сюда Ozon сейчас не доставит этот заказ: ${esc(ozReason(j.reasons))}. Выберите другой ${d.type==='pvz'?'пункт выдачи':'адрес или пункт выдачи'}.</span></div>`;renderSum();return}
+  Object.assign(d,{ok:true,price:j.price,from:j.from,to:j.to,timeslot_id:(j.slots||[])[0]?j.slots[0].id:'',slots:j.slots||[]});ozShow();renderSum()})
+ .catch(e=>{if(e.message!=='off'&&DLV===d)$('#delBox').textContent='Не удалось рассчитать доставку. Попробуйте ещё раз через минуту.'})}
+const dfmt=s=>new Date(s).toLocaleDateString('ru-RU',{day:'numeric',month:'long'});
+const tfmt=s=>new Date(s).toLocaleTimeString('ru-RU',{hour:'2-digit',minute:'2-digit'});
+function ozAddrText(){const g=id=>$(id).value.trim();return [g('#dcCity'),g('#dcStreet'),g('#dcHouse')&&'д. '+g('#dcHouse'),g('#dcApt')&&'кв. '+g('#dcApt')].filter(Boolean).join(', ')}
+function ozShow(){const d=DLV;const sl=d.type==='courier'&&d.slots&&d.slots.length>1?`<label style="display:block;margin-top:10px;font-weight:600">Дата и время доставки<select id="dSlot">${d.slots.map(s=>`<option value="${s.id}"${String(s.id)===String(d.timeslot_id)?' selected':''}>${dfmt(s.from)}, ${tfmt(s.from)}–${tfmt(s.to)}</option>`).join('')}</select></label>`:'';
+ $('#delBox').innerHTML=`<div class="dsel"><b>${d.type==='pvz'?'Пункт выдачи Ozon':'Курьер Ozon'} — ${rub(d.price)}</b><span>${d.type==='pvz'?esc(d.point_name)+'<br>'+esc(d.point_address):esc(ozAddrText())}</span><span>${d.from?'Ожидаемая дата: '+dfmt(d.from)+(d.to&&dfmt(d.to)!==dfmt(d.from)?' – '+dfmt(d.to):''):'Срок уточнит Ozon'}</span></div>${sl}`;
+ const s=$('#dSlot');if(s)s.onchange=()=>{const t=d.slots.find(x=>String(x.id)===s.value);d.timeslot_id=s.value;if(t){d.from=t.from;d.to=t.to}}}
+function geocode(q){return fetch('https://nominatim.openstreetmap.org/search?format=jsonv2&limit=1&addressdetails=1&countrycodes=ru&accept-language=ru&q='+encodeURIComponent(q)).then(r=>r.json()).then(a=>a[0]||null)}
+$('#dFind').addEventListener('click',()=>{const q=$('#dCity').value.trim();if(q.length<2||!MAP)return;geocode(q).then(g=>{if(!g){toast('Адрес не найден');return}MAP.setView([+g.lat,+g.lon],14)}).catch(()=>toast('Поиск адреса недоступен'))});
+$('#dCity').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();$('#dFind').click()}});
+document.querySelectorAll('[data-dt]').forEach(b=>b.addEventListener('click',()=>{DT=b.dataset.dt;document.querySelectorAll('[data-dt]').forEach(x=>x.setAttribute('aria-pressed',x===b));
+ const c=DT==='courier';$('#courierBox').hidden=!c;$('#dSearch').hidden=c;$('#dHint').textContent=c?'Заполните адрес и нажмите «Показать на карте». Если метка стоит не у вашего дома — перетащите её.':'Нажмите на точку на карте и выберите пункт выдачи. Цифра на кружке — сколько пунктов рядом.';
+ DLV=null;$('#delBox').textContent=c?'Укажите адрес — покажем срок и стоимость курьерской доставки.':'Выберите пункт выдачи на карте — покажем срок и стоимость доставки.';renderSum();
+ if(MAP){if(c){CL.clearLayers()}else{if(CMK){CMK.remove();CMK=null}ozLoad()}setTimeout(()=>MAP.invalidateSize(),60)}}));
+function ozCourierAt(lat,lon,addr){DLV={type:'courier',lat:+(+lat).toFixed(6),lon:+(+lon).toFixed(6),address:addr};
+ if(CMK)CMK.setLatLng([lat,lon]);else{CMK=L.marker([lat,lon],{draggable:true,title:'Адрес доставки'}).addTo(MAP);CMK.on('dragend',()=>{const p=CMK.getLatLng();ozCourierAt(p.lat,p.lng,DLV.address)})}
+ MAP.setView([lat,lon],Math.max(MAP.getZoom(),16));ozCalc()}
+$('#dcGo').addEventListener('click',()=>{const g=id=>$(id).value.trim();if(!g('#dcCity')||!g('#dcHouse')){toast('Укажите город и номер дома');return}if(!MAP)return;
+ const addr={city:g('#dcCity'),street:g('#dcStreet'),house:g('#dcHouse'),apartment:g('#dcApt'),entrance:g('#dcEnt'),floor:g('#dcFloor'),intercom:g('#dcIntercom'),comment:g('#dcComment')};
+ $('#delBox').textContent='Ищем адрес на карте…';geocode([addr.city,addr.street,addr.house].filter(Boolean).join(', ')).then(r=>{if(!r){$('#delBox').textContent='Адрес не найден на карте. Проверьте написание или поставьте метку вручную: нажмите на карту в нужном месте.';MAP.once('click',e=>ozCourierAt(e.latlng.lat,e.latlng.lng,addr));return}
+  const ad=r.address||{};addr.region=ad.state||'';addr.zip=ad.postcode||'';ozCourierAt(r.lat,r.lon,addr)}).catch(()=>{$('#delBox').textContent='Поиск адреса недоступен. Нажмите на карту в месте вашего дома.';MAP.once('click',e=>ozCourierAt(e.latlng.lat,e.latlng.lng,addr))})});
 (function(){
  const ub=$('#ufaBtn');
  if(CONTACT.ufa||CONTACT.chat)ub.href=CONTACT.ufa||CONTACT.chat;

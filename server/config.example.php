@@ -9,6 +9,8 @@ return [
     'ozon_client_secret' => '',
     // Ключ для входа в admin.php и подключения Ozon (придумайте сами, не короче 12 символов)
     'admin_key' => '',
+    // Ключ JavaScript API Яндекс Карт (developer.tech.yandex.ru), с ограничением по адресу сайта
+    'yandex_maps_key' => '',
 
     // Сайты, с которых принимаются заказы
     'allowed_origins' => [

@@ -89,7 +89,7 @@ function ozon_create(array $o): string {
         foreach ($sp['items'] as $it) {
             $p = $priceBySku[(string)($it['sku'] ?? '')] ?? $priceByArt[(string)($it['offer_id'] ?? '')] ?? 0;
             $row = ['sku' => (int)$it['sku'], 'quantity' => (int)$it['quantity'], 'price' => ['units' => (int)$p, 'nanos' => 0, 'currency_code' => 'RUB']];
-            if (!empty($it['offer_id'])) $row['offer_id'] = (string)$it['offer_id'];
+            if (empty($it['sku']) && !empty($it['offer_id'])) { unset($row['sku']); $row['offer_id'] = (string)$it['offer_id']; }
             $items[] = $row;
         }
         $dp = $k === count($s['splits']) - 1 ? $dlvLeft : min($dlvLeft, (int)round($sp['price']));

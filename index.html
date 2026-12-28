@@ -941,24 +941,60 @@ const CONTACT={ufa:'',chat:''};
 // ===== Адрес скрипта приёма заказов на хостинге reg.ru (пусто — приём выключен) =====
 const ORDER_API='https://api.xn--100-8cdystrddgmro9d3a.xn--p1ai/order.php';
 
-// ===== Доставка Ozon: карта пунктов выдачи, курьер, расчёт срока и цены =====
+// ===== Доставка Ozon: карта пунктов выдачи (Яндекс Карты), курьер, расчёт срока и цены =====
 const OZON_API=ORDER_API?ORDER_API.replace(/order\.php$/,'ozon.php'):'';
-let DT='pvz',DLV=null,OZ_STATE='unknown',MAP=null,CL=null,CMK=null,ozT=0,ozSeq=0;
-function ozPost(body){return fetch(OZON_API,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}).then(r=>r.json().catch(()=>({})).then(j=>{if(r.status===503&&j.error==='not_connected'){ozOff();throw new Error('off')}if(!r.ok||!j.ok){if(OZ_STATE==='unknown'&&!j.error){ozOff();throw new Error('off')}throw new Error(j.error||'err')}OZ_STATE='on';return j}),e=>{if(OZ_STATE==='unknown'){ozOff();throw new Error('off')}throw e})}
+let DT='pvz',DLV=null,OZ_STATE='unknown',M=null,ozT=0,ozSeq=0;
+function ozPost(body){return fetch(OZON_API,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}).then(r=>r.json().catch(()=>({})).then(j=>{if(r.status===503&&j.error==='not_connected'){ozOff();throw new Error('off')}if(!r.ok||!j.ok){if(OZ_STATE==='unknown'&&!j.error){ozOff();throw new Error('off')}throw new Error(j.error||'err')}if(body.action!=='config')OZ_STATE='on';return j}),e=>{if(OZ_STATE==='unknown'){ozOff();throw new Error('off')}throw e})}
 function ozOff(){if(OZ_STATE==='off')return;OZ_STATE='off';['#dSearch','#ozMap','#dHint','#courierBox'].forEach(x=>{const e=$(x);if(e)e.hidden=true});$('.dtabs').hidden=true;$('#dFallback').hidden=false;$('#delBox').textContent='Доставка Ozon подключается к сайту. Укажите адрес — менеджер рассчитает доставку и сообщит стоимость.';renderSum()}
-function loadLeaflet(){return window.L?Promise.resolve():new Promise((res,rej)=>{const l=document.createElement('link');l.rel='stylesheet';l.href='https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css';l.integrity='sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=';l.crossOrigin='';document.head.append(l);const s=document.createElement('script');s.src='https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js';s.integrity='sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=';s.crossOrigin='';s.onload=res;s.onerror=rej;document.head.append(s)})}
-function ozInit(){if(!OZON_API){ozOff();return}if(MAP){setTimeout(()=>MAP.invalidateSize(),60);return}
- loadLeaflet().then(()=>{MAP=L.map('ozMap',{scrollWheelZoom:false,tap:true}).setView([54.7355,55.9587],12);
-  L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>'}).addTo(MAP);
-  CL=L.layerGroup().addTo(MAP);MAP.on('focus',()=>MAP.scrollWheelZoom.enable());MAP.on('moveend',()=>{clearTimeout(ozT);ozT=setTimeout(ozLoad,350)});ozLoad()}).catch(()=>ozOff())}
-function ozLoad(){if(!MAP||DT!=='pvz'||OZ_STATE==='off')return;const b=MAP.getBounds(),seq=++ozSeq;
- ozPost({action:'map',viewport:{lb:[b.getSouth(),b.getWest()],rt:[b.getNorth(),b.getEast()]},zoom:MAP.getZoom()}).then(j=>{if(seq!==ozSeq||DT!=='pvz')return;CL.clearLayers();
+const loadJS=src=>new Promise((res,rej)=>{const s=document.createElement('script');s.src=src;s.onload=res;s.onerror=rej;document.head.append(s)});
+const UFA=[54.7355,55.9587];
+// --- Яндекс Карты 2.1 ---
+function yandexMap(el,key){return loadJS('https://api-maps.yandex.ru/2.1/?apikey='+encodeURIComponent(key)+'&lang=ru_RU').then(()=>new Promise(r=>ymaps.ready(r))).then(()=>{
+ const map=new ymaps.Map(el,{center:UFA,zoom:12,controls:['zoomControl','geolocationControl']},{suppressMapOpenBlock:true,yandexMapDisablePoiInteractivity:true});
+ map.behaviors.disable('scrollZoom');map.events.add('click',()=>map.behaviors.enable('scrollZoom'));
+ const col=new ymaps.GeoObjectCollection();map.geoObjects.add(col);let pin=null;
+ const LAY=ymaps.templateLayoutFactory.createClass('<div class="ozc{{properties.cls}}" style="width:{{properties.sz}}px;height:{{properties.sz}}px">{{properties.label}}</div>');
+ return{
+  bounds(){const b=map.getBounds();return[b[0],b[1]]},zoom(){return map.getZoom()},
+  setView(ll,z){map.setCenter(ll,z==null?map.getZoom():z,{duration:200})},fit(b){map.setBounds(b,{checkZoomRange:true,zoomMargin:40,duration:200})},
+  onMove(cb){map.events.add('boundschange',cb)},clear(){col.removeAll()},
+  cluster(ll,one,sz,label,title,cb){const p=new ymaps.Placemark(ll,{label,cls:one?' one':'',sz,hintContent:title},{iconLayout:LAY,iconShape:{type:'Circle',coordinates:[sz/2,sz/2],radius:sz/2},iconOffset:[-sz/2,-sz/2]});p.events.add('click',e=>{e.preventDefault&&e.preventDefault();cb()});col.add(p)},
+  popup(ll,html){map.balloon.open(ll,html,{maxWidth:300,minWidth:220,closeButton:true})},closePopup(){map.balloon.close()},
+  pin(ll,onDrag){if(pin){pin.geometry.setCoordinates(ll);return}pin=new ymaps.Placemark(ll,{hintContent:'Адрес доставки'},{draggable:true,preset:'islands#redDotIcon'});pin.events.add('dragend',()=>{const c=pin.geometry.getCoordinates();onDrag(c[0],c[1])});map.geoObjects.add(pin)},
+  unpin(){if(pin){map.geoObjects.remove(pin);pin=null}},
+  onceClick(cb){map.events.once('click',e=>{const c=e.get('coords');cb(c[0],c[1])})},
+  resize(){map.container.fitToViewport()},
+  geocode(q){return ymaps.geocode(q,{results:1}).then(res=>{const o=res.geoObjects.get(0);if(!o)return null;const c=o.geometry.getCoordinates();const a=o.properties.get('metaDataProperty.GeocoderMetaData.Address')||{};return{lat:c[0],lon:c[1],region:(o.getAdministrativeAreas&&o.getAdministrativeAreas()[0])||'',zip:a.postal_code||''}})}
+ }})}
+// --- запасной вариант, если ключ Яндекс Карт ещё не задан: OpenStreetMap ---
+function osmMap(el){const css=document.createElement('link');css.rel='stylesheet';css.href='https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css';css.integrity='sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=';css.crossOrigin='';document.head.append(css);
+ const s=document.createElement('script');s.src='https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js';s.integrity='sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=';s.crossOrigin='';
+ return new Promise((res,rej)=>{s.onload=res;s.onerror=rej;document.head.append(s)}).then(()=>{
+ const map=L.map(el,{scrollWheelZoom:false}).setView(UFA,12);L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>'}).addTo(map);
+ map.on('focus',()=>map.scrollWheelZoom.enable());const col=L.layerGroup().addTo(map);let pin=null;
+ return{
+  bounds(){const b=map.getBounds();return[[b.getSouth(),b.getWest()],[b.getNorth(),b.getEast()]]},zoom(){return map.getZoom()},
+  setView(ll,z){map.setView(ll,z==null?map.getZoom():z)},fit(b){map.fitBounds(b,{padding:[40,40]})},
+  onMove(cb){map.on('moveend',cb)},clear(){col.clearLayers()},
+  cluster(ll,one,sz,label,title,cb){L.marker(ll,{icon:L.divIcon({className:'ozc'+(one?' one':''),html:label,iconSize:[sz,sz]}),title}).addTo(col).on('click',cb)},
+  popup(ll,html){L.popup({maxWidth:300,minWidth:220}).setLatLng(ll).setContent(html).openOn(map)},closePopup(){map.closePopup()},
+  pin(ll,onDrag){if(pin){pin.setLatLng(ll);return}pin=L.marker(ll,{draggable:true,title:'Адрес доставки'}).addTo(map);pin.on('dragend',()=>{const p=pin.getLatLng();onDrag(p.lat,p.lng)})},
+  unpin(){if(pin){pin.remove();pin=null}},
+  onceClick(cb){map.once('click',e=>cb(e.latlng.lat,e.latlng.lng))},
+  resize(){map.invalidateSize()},
+  geocode(q){return fetch('https://nominatim.openstreetmap.org/search?format=jsonv2&limit=1&addressdetails=1&countrycodes=ru&accept-language=ru&q='+encodeURIComponent(q)).then(r=>r.json()).then(a=>a[0]?{lat:+a[0].lat,lon:+a[0].lon,region:(a[0].address||{}).state||'',zip:(a[0].address||{}).postcode||''}:null)}
+ }})}
+let mapLoading=null;
+function ozInit(){if(!OZON_API){ozOff();return}if(M){setTimeout(()=>M.resize(),60);return}if(mapLoading)return;
+ const el=$('#ozMap');mapLoading=ozPost({action:'config'}).catch(()=>({})).then(c=>c.ymaps?yandexMap(el,c.ymaps).catch(()=>osmMap(el)):osmMap(el))
+  .then(m=>{M=m;M.onMove(()=>{clearTimeout(ozT);ozT=setTimeout(ozLoad,350)});ozLoad()}).catch(()=>ozOff())}
+function ozLoad(){if(!M||DT!=='pvz'||OZ_STATE==='off')return;const b=M.bounds(),seq=++ozSeq;
+ ozPost({action:'map',viewport:{lb:b[0],rt:b[1]},zoom:Math.round(M.zoom())}).then(j=>{if(seq!==ozSeq||DT!=='pvz')return;M.clear();
   j.clusters.forEach(c=>{if(c.lat==null)return;const one=c.n<=1,sz=one?20:(c.n>99?46:c.n>9?40:34);
-   L.marker([c.lat,c.lon],{icon:L.divIcon({className:'ozc'+(one?' one':''),html:one?'':String(c.n),iconSize:[sz,sz]}),keyboard:true,title:one?'Пункт выдачи':c.n+' пунктов'}).addTo(CL)
-    .on('click',()=>{if(!one&&c.vp&&c.vp[0][0]!=null&&MAP.getZoom()<17&&c.n>8)MAP.fitBounds(c.vp,{padding:[40,40]});else if(c.ids.length)ozPoints(c.ids,[c.lat,c.lon]);else MAP.setView([c.lat,c.lon],MAP.getZoom()+2)})})}).catch(()=>{})}
+   M.cluster([c.lat,c.lon],one,sz,one?'':String(c.n),one?'Пункт выдачи':c.n+' пунктов',()=>{if(!one&&c.vp&&c.vp[0][0]!=null&&M.zoom()<17&&c.n>8)M.fit(c.vp);else if(c.ids.length)ozPoints(c.ids,[c.lat,c.lon]);else M.setView([c.lat,c.lon],M.zoom()+2)})})}).catch(()=>{})}
 function ozPoints(ids,ll){ozPost({action:'info',ids}).then(j=>{const pts=j.points.filter(p=>p.enabled!==false);if(!pts.length){toast('Пункт временно не работает');return}window._ozPts=Object.fromEntries(pts.map(p=>[p.id,p]));
- L.popup({maxWidth:300,minWidth:220}).setLatLng(ll).setContent('<div class="ozpop">'+pts.slice(0,10).map(p=>`<div class="ozp"><b>${esc(p.name||'Пункт выдачи Ozon')}</b><span>${esc(p.address)}</span><small>${[p.type,p.rating?'★ '+p.rating:'',p.storage?'хранение '+p.storage+' дн.':''].filter(Boolean).map(esc).join(' · ')}</small><button type="button" class="btn btn-main" data-pick="${esc(p.id)}">Заберу здесь</button></div>`).join('')+'</div>').openOn(MAP)}).catch(e=>{if(e.message!=='off')toast('Не удалось загрузить пункт выдачи')})}
-document.addEventListener('click',e=>{const b=e.target.closest('[data-pick]');if(!b||!window._ozPts)return;const p=window._ozPts[b.dataset.pick];if(!p)return;MAP.closePopup();DLV={type:'pvz',point_id:p.id,point_name:p.name||'Пункт выдачи Ozon',point_address:p.address};ozCalc()});
+ M.popup(ll,'<div class="ozpop">'+pts.slice(0,10).map(p=>`<div class="ozp"><b>${esc(p.name||'Пункт выдачи Ozon')}</b><span>${esc(p.address)}</span><small>${[p.type,p.rating?'★ '+p.rating:'',p.storage?'хранение '+p.storage+' дн.':''].filter(Boolean).map(esc).join(' · ')}</small><button type="button" class="btn btn-main" data-pick="${esc(p.id)}">Заберу здесь</button></div>`).join('')+'</div>')}).catch(e=>{if(e.message!=='off')toast('Не удалось загрузить пункт выдачи')})}
+document.addEventListener('click',e=>{const b=e.target.closest('[data-pick]');if(!b||!window._ozPts)return;const p=window._ozPts[b.dataset.pick];if(!p)return;M.closePopup();DLV={type:'pvz',point_id:p.id,point_name:p.name||'Пункт выдачи Ozon',point_address:p.address};ozCalc()});
 const cartSig=()=>JSON.stringify(cartList().map(({i,q})=>[i.id,q]));
 function ozCartChanged(){if(DLV&&DLV.sig&&DLV.sig!==cartSig()&&location.hash==='#checkout')ozCalc()}
 function ozReason(r){r=r.join(' ');if(/OUT_OF_STOCK/.test(r))return 'товара сейчас нет на складе';if(/DIMENSIONS|WEIGHT|KGT|VOLUME/.test(r))return 'товар слишком крупный для этого пункта';if(/MIN_PRICE|MIN_COST|MAX_COST|PACKAGE_MAX_COST/.test(r))return 'ограничение по сумме заказа';return 'нет доступной доставки'}
@@ -971,23 +1007,21 @@ function ozCalc(){const d=DLV;if(!d)return;if(!cartList().length){$('#delBox').t
 const dfmt=s=>new Date(s).toLocaleDateString('ru-RU',{day:'numeric',month:'long'});
 const tfmt=s=>new Date(s).toLocaleTimeString('ru-RU',{hour:'2-digit',minute:'2-digit'});
 function ozAddrText(){const g=id=>$(id).value.trim();return [g('#dcCity'),g('#dcStreet'),g('#dcHouse')&&'д. '+g('#dcHouse'),g('#dcApt')&&'кв. '+g('#dcApt')].filter(Boolean).join(', ')}
-function ozShow(){const d=DLV;const sl=d.type==='courier'&&d.slots&&d.slots.length>1?`<label style="display:block;margin-top:10px;font-weight:600">Дата и время доставки<select id="dSlot">${d.slots.map(s=>`<option value="${s.id}"${String(s.id)===String(d.timeslot_id)?' selected':''}>${dfmt(s.from)}, ${tfmt(s.from)}–${tfmt(s.to)}</option>`).join('')}</select></label>`:'';
+function ozShow(){const d=DLV;const slots=(d.slots||[]).filter(s=>s.from);const sl=d.type==='courier'&&slots.length>1?`<label style="display:block;margin-top:10px;font-weight:600">Дата и время доставки<select id="dSlot">${slots.map(s=>`<option value="${s.id}"${String(s.id)===String(d.timeslot_id)?' selected':''}>${dfmt(s.from)}, ${tfmt(s.from)}–${tfmt(s.to)}</option>`).join('')}</select></label>`:'';
  $('#delBox').innerHTML=`<div class="dsel"><b>${d.type==='pvz'?'Пункт выдачи Ozon':'Курьер Ozon'} — ${rub(d.price)}</b><span>${d.type==='pvz'?esc(d.point_name)+'<br>'+esc(d.point_address):esc(ozAddrText())}</span><span>${d.from?'Ожидаемая дата: '+dfmt(d.from)+(d.to&&dfmt(d.to)!==dfmt(d.from)?' – '+dfmt(d.to):''):'Срок уточнит Ozon'}</span></div>${sl}`;
  const s=$('#dSlot');if(s)s.onchange=()=>{const t=d.slots.find(x=>String(x.id)===s.value);d.timeslot_id=s.value;if(t){d.from=t.from;d.to=t.to}}}
-function geocode(q){return fetch('https://nominatim.openstreetmap.org/search?format=jsonv2&limit=1&addressdetails=1&countrycodes=ru&accept-language=ru&q='+encodeURIComponent(q)).then(r=>r.json()).then(a=>a[0]||null)}
-$('#dFind').addEventListener('click',()=>{const q=$('#dCity').value.trim();if(q.length<2||!MAP)return;geocode(q).then(g=>{if(!g){toast('Адрес не найден');return}MAP.setView([+g.lat,+g.lon],14)}).catch(()=>toast('Поиск адреса недоступен'))});
+$('#dFind').addEventListener('click',()=>{const q=$('#dCity').value.trim();if(q.length<2||!M)return;M.geocode(q).then(g=>{if(!g){toast('Адрес не найден');return}M.setView([g.lat,g.lon],14)}).catch(()=>toast('Поиск адреса недоступен'))});
 $('#dCity').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();$('#dFind').click()}});
 document.querySelectorAll('[data-dt]').forEach(b=>b.addEventListener('click',()=>{DT=b.dataset.dt;document.querySelectorAll('[data-dt]').forEach(x=>x.setAttribute('aria-pressed',x===b));
  const c=DT==='courier';$('#courierBox').hidden=!c;$('#dSearch').hidden=c;$('#dHint').textContent=c?'Заполните адрес и нажмите «Показать на карте». Если метка стоит не у вашего дома — перетащите её.':'Нажмите на точку на карте и выберите пункт выдачи. Цифра на кружке — сколько пунктов рядом.';
  DLV=null;$('#delBox').textContent=c?'Укажите адрес — покажем срок и стоимость курьерской доставки.':'Выберите пункт выдачи на карте — покажем срок и стоимость доставки.';renderSum();
- if(MAP){if(c){CL.clearLayers()}else{if(CMK){CMK.remove();CMK=null}ozLoad()}setTimeout(()=>MAP.invalidateSize(),60)}}));
+ if(M){M.closePopup();if(c){M.clear()}else{M.unpin();ozLoad()}setTimeout(()=>M.resize(),60)}}));
 function ozCourierAt(lat,lon,addr){DLV={type:'courier',lat:+(+lat).toFixed(6),lon:+(+lon).toFixed(6),address:addr};
- if(CMK)CMK.setLatLng([lat,lon]);else{CMK=L.marker([lat,lon],{draggable:true,title:'Адрес доставки'}).addTo(MAP);CMK.on('dragend',()=>{const p=CMK.getLatLng();ozCourierAt(p.lat,p.lng,DLV.address)})}
- MAP.setView([lat,lon],Math.max(MAP.getZoom(),16));ozCalc()}
-$('#dcGo').addEventListener('click',()=>{const g=id=>$(id).value.trim();if(!g('#dcCity')||!g('#dcHouse')){toast('Укажите город и номер дома');return}if(!MAP)return;
+ M.pin([lat,lon],(la,lo)=>ozCourierAt(la,lo,DLV.address));M.setView([lat,lon],Math.max(M.zoom(),16));ozCalc()}
+$('#dcGo').addEventListener('click',()=>{const g=id=>$(id).value.trim();if(!g('#dcCity')||!g('#dcHouse')){toast('Укажите город и номер дома');return}if(!M)return;
  const addr={city:g('#dcCity'),street:g('#dcStreet'),house:g('#dcHouse'),apartment:g('#dcApt'),entrance:g('#dcEnt'),floor:g('#dcFloor'),intercom:g('#dcIntercom'),comment:g('#dcComment')};
- $('#delBox').textContent='Ищем адрес на карте…';geocode([addr.city,addr.street,addr.house].filter(Boolean).join(', ')).then(r=>{if(!r){$('#delBox').textContent='Адрес не найден на карте. Проверьте написание или поставьте метку вручную: нажмите на карту в нужном месте.';MAP.once('click',e=>ozCourierAt(e.latlng.lat,e.latlng.lng,addr));return}
-  const ad=r.address||{};addr.region=ad.state||'';addr.zip=ad.postcode||'';ozCourierAt(r.lat,r.lon,addr)}).catch(()=>{$('#delBox').textContent='Поиск адреса недоступен. Нажмите на карту в месте вашего дома.';MAP.once('click',e=>ozCourierAt(e.latlng.lat,e.latlng.lng,addr))})});
+ $('#delBox').textContent='Ищем адрес на карте…';M.geocode([addr.city,addr.street,addr.house].filter(Boolean).join(', ')).then(r=>{if(!r){$('#delBox').textContent='Адрес не найден на карте. Проверьте написание или поставьте метку вручную: нажмите на карту в нужном месте.';M.onceClick((la,lo)=>ozCourierAt(la,lo,addr));return}
+  addr.region=r.region;addr.zip=r.zip;ozCourierAt(r.lat,r.lon,addr)}).catch(()=>{$('#delBox').textContent='Поиск адреса недоступен. Нажмите на карту в месте вашего дома.';M.onceClick((la,lo)=>ozCourierAt(la,lo,addr))})});
 (function(){
  const ub=$('#ufaBtn');
  if(CONTACT.ufa||CONTACT.chat)ub.href=CONTACT.ufa||CONTACT.chat;

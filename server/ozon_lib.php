@@ -84,13 +84,24 @@ function ozon_redirect_uri(): string {
     return $CFG['ozon_redirect_uri'] ?? ('https://' . ($_SERVER['HTTP_HOST'] ?? 'localhost') . '/ozon_oauth.php');
 }
 
+/** Срок жизни из JWT (поле exp), если токен — JWT. */
+function jwt_exp(string $t): ?int {
+    $p = explode('.', $t);
+    if (count($p) < 2) return null;
+    $d = json_decode((string)base64_decode(strtr($p[1], '-_', '+/')), true);
+    return isset($d['exp']) ? (int)$d['exp'] : null;
+}
+
 function ozon_save_tokens(array $t): void {
     $now = time();
+    $acc = (string)($t['access_token'] ?? '');
+    $ref = (string)($t['refresh_token'] ?? '');
+    $exp = jwt_exp($acc) ?? ($now + min((int)($t['expires_in'] ?? 3600), 3600));
     $data = [
-        'access_token' => $t['access_token'] ?? '',
-        'refresh_token' => $t['refresh_token'] ?? '',
-        'expires_at' => $now + (int)($t['expires_in'] ?? 3600) - 120,
-        'refresh_expires_at' => $now + 180 * 86400,
+        'access_token' => $acc,
+        'refresh_token' => $ref,
+        'expires_at' => $exp - 120,
+        'refresh_expires_at' => jwt_exp($ref) ?? ($now + 180 * 86400),
         'saved_at' => $now,
     ];
     $f = ozon_tokens_file();
@@ -109,15 +120,17 @@ function ozon_token_request(array $params): array {
 }
 
 /** Действующий access_token (обновляется сам по refresh_token). */
-function ozon_access_token(): string {
+function ozon_access_token(bool $force = false): string {
     $f = ozon_tokens_file();
     $t = is_file($f) ? json_decode((string)file_get_contents($f), true) : null;
     if (!$t || empty($t['refresh_token'])) throw new OzonNotConnected('Ozon не авторизован');
-    if (!empty($t['access_token']) && time() < (int)$t['expires_at']) return $t['access_token'];
+    if (!$force && !empty($t['access_token']) && time() < (int)$t['expires_at']) return $t['access_token'];
+    $old = (string)($t['access_token'] ?? '');
     $fp = fopen($f . '.lock', 'c');
     flock($fp, LOCK_EX);
     $t = json_decode((string)file_get_contents($f), true);
-    if (time() < (int)$t['expires_at']) { flock($fp, LOCK_UN); return $t['access_token']; }
+    // другой запрос уже обновил токен, пока мы ждали блокировку
+    if ((string)$t['access_token'] !== $old || (!$force && time() < (int)$t['expires_at'])) { flock($fp, LOCK_UN); return $t['access_token']; }
     $new = ozon_token_request(['grant_type' => 'refresh_token', 'refresh_token' => $t['refresh_token']]);
     if (empty($new['refresh_token'])) $new['refresh_token'] = $t['refresh_token'];
     ozon_save_tokens($new);
@@ -129,8 +142,11 @@ class OzonNotConnected extends RuntimeException {}
 
 function ozon(string $path, array $body): array {
     global $CFG;
-    $token = ozon_access_token();
-    [$code, $data] = http_json('POST', ($CFG['ozon_api'] ?? OZON_API) . $path, ['Authorization: Bearer ' . $token], $body);
+    $url = ($CFG['ozon_api'] ?? OZON_API) . $path;
+    [$code, $data] = http_json('POST', $url, ['Authorization: Bearer ' . ozon_access_token()], $body);
+    if ($code === 401) { // токен истёк раньше срока — обновляем и повторяем один раз
+        [$code, $data] = http_json('POST', $url, ['Authorization: Bearer ' . ozon_access_token(true)], $body);
+    }
     if ($code >= 400) {
         $msg = $data['message'] ?? ($data['error']['message'] ?? json_encode($data, JSON_UNESCAPED_UNICODE));
         throw new RuntimeException('Ozon ' . $path . ' ' . $code . ': ' . mb_substr((string)$msg, 0, 300));

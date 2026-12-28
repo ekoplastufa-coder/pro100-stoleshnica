@@ -90,5 +90,5 @@ try {
     out(503, ['ok' => false, 'error' => 'not_connected']);
 } catch (Throwable $e) {
     error_log('[pro100 ozon] ' . $e->getMessage());
-    out(502, ['ok' => false, 'error' => 'ozon']);
+    out(502, ['ok' => false, 'error' => 'ozon', 'detail' => mb_substr(preg_replace('/Bearer\s+\S+/', 'Bearer ***', $e->getMessage()), 0, 400)]);
 }

@@ -22,8 +22,14 @@ if (empty($CFG['ozon_client_id']) || empty($CFG['ozon_client_secret'])) {
     page('Ozon не настроен', '<p>Впишите ozon_client_id и ozon_client_secret в файл ms_config.php на хостинге.</p>');
 }
 
-if (isset($_GET['start'])) {
-    if (empty($CFG['admin_key']) || !hash_equals((string)$CFG['admin_key'], (string)$_GET['start'])) page('Нет доступа', '<p>Неверный ключ администратора.</p>');
+$form = '<form method="post" action="ozon_oauth.php" style="margin-top:16px"><input type="password" name="start" placeholder="Пароль менеджера (admin_key)" autocomplete="current-password" style="font:inherit;padding:10px;border:1px solid #ccc;border-radius:10px;width:280px"> '
+    . '<button style="font:inherit;font-weight:700;border:0;border-radius:999px;padding:10px 18px;background:#ffd10a;cursor:pointer">Подключить Ozon</button></form>';
+$start = $_POST['start'] ?? $_GET['start'] ?? null;
+if ($start !== null) {
+    usleep(400000);
+    $want = trim((string)($CFG['admin_key'] ?? ''));
+    if ($want === '') page('Нет доступа', '<p>В ms_config.php не задан admin_key.</p>');
+    if (!hash_equals($want, trim((string)$start))) page('Нет доступа', '<p>Пароль не совпадает с admin_key из ms_config.php (там ' . mb_strlen($want) . ' симв.). Проверьте раскладку и регистр.</p>' . $form);
     $state = bin2hex(random_bytes(16));
     file_put_contents($stateFile, $state . "\n" . time(), LOCK_EX);
     $url = 'https://seller.ozon.ru/app/appstore/oauth/authorize?' . http_build_query([
@@ -58,4 +64,4 @@ if (isset($_GET['error'])) page('Доступ не выдан', '<p>Ozon отв�
 
 $f = ozon_tokens_file();
 $st = is_file($f) ? json_decode((string)file_get_contents($f), true) : null;
-page('Ozon Доставка', $st ? '<p>Подключено ' . date('d.m.Y H:i', (int)$st['saved_at']) . '. Повторное подключение понадобится не раньше ' . date('d.m.Y', (int)$st['refresh_expires_at']) . '.</p>' : '<p>Ещё не подключено.</p>');
+page('Ozon Доставка', $st ? '<p>Подключено ' . date('d.m.Y H:i', (int)$st['saved_at']) . '. Повторное подключение понадобится не раньше ' . date('d.m.Y', (int)$st['refresh_expires_at']) . '.</p>' : '<p>Ещё не подключено. Введите пароль менеджера — откроется Ozon для подтверждения доступа.</p>' . $form);

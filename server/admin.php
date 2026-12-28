@@ -34,7 +34,8 @@ if (isset($_POST['logout'])) { $_SESSION = []; session_destroy(); header('Locati
 if (empty($_SESSION['ok'])) {
     if (isset($_POST['key'])) {
         usleep(400000);
-        if (!empty($CFG['admin_key']) && strlen((string)$CFG['admin_key']) >= 12 && hash_equals((string)$CFG['admin_key'], (string)$_POST['key'])) {
+        $want = trim((string)($CFG['admin_key'] ?? ''));
+        if (strlen($want) >= 12 && hash_equals($want, trim((string)$_POST['key']))) {
             session_regenerate_id(true); $_SESSION['ok'] = 1; header('Location: admin.php'); exit;
         }
         $flash = '<div class="f">Неверный ключ.</div>';
